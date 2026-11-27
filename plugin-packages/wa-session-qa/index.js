@@ -9,10 +9,10 @@ const DEFAULT_WINDOWS = [
 
 function parseClock(value) {
   if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
-    throw new Error(\`Invalid time "\${String(value)}"; expected HH:mm\`);
+    throw new Error('Invalid time "' + String(value) + '"; expected HH:mm');
   }
-  const [hours, minutes] = value.split(':').map(Number);
-  return hours * 60 + minutes;
+  const parts = value.split(':').map(Number);
+  return parts[0] * 60 + parts[1];
 }
 
 function normalizeWindows(raw) {
@@ -20,22 +20,22 @@ function normalizeWindows(raw) {
   if (source.length > 12) throw new Error('At most 12 QA reminder windows are allowed');
 
   return source.map((item, index) => {
-    if (!item || typeof item !== 'object') throw new Error(\`Invalid window at index \${index}\`);
+    if (!item || typeof item !== 'object') throw new Error('Invalid window at index ' + index);
     const name = typeof item.name === 'string' && item.name.trim()
       ? item.name.trim().slice(0, 40)
-      : \`Window \${index + 1}\`;
+      : 'Window ' + (index + 1);
     const start = typeof item.start === 'string' ? item.start : '';
     const end = typeof item.end === 'string' ? item.end : '';
     const startMinute = parseClock(start);
     const endMinute = parseClock(end);
-    if (startMinute === endMinute) throw new Error(\`Window "\${name}" cannot have identical start and end times\`);
+    if (startMinute === endMinute) throw new Error('Window "' + name + '" cannot have identical start and end times');
     return { name, start, end, startMinute, endMinute };
   });
 }
 
 function readZonedClock(date, timeZone) {
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
+    timeZone: timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -45,9 +45,9 @@ function readZonedClock(date, timeZone) {
   }).formatToParts(date);
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return {
-    dayKey: \`\${values.year}-\${values.month}-\${values.day}\`,
+    dayKey: values.year + '-' + values.month + '-' + values.day,
     minuteOfDay: Number(values.hour) * 60 + Number(values.minute),
-    display: \`\${values.day}/\${values.month}/\${values.year} \${values.hour}:\${values.minute}\`,
+    display: values.day + '/' + values.month + '/' + values.year + ' ' + values.hour + ':' + values.minute,
   };
 }
 
@@ -55,7 +55,6 @@ function isInsideWindow(minuteOfDay, window) {
   if (window.endMinute > window.startMinute) {
     return minuteOfDay >= window.startMinute && minuteOfDay < window.endMinute;
   }
-  // A window that crosses midnight, e.g. 22:00–02:00.
   return minuteOfDay >= window.startMinute || minuteOfDay < window.endMinute;
 }
 
@@ -116,9 +115,9 @@ class WaSessionQaScheduler {
     try {
       new Intl.DateTimeFormat('en-US', { timeZone: requestedTimeZone });
       this.timeZone = requestedTimeZone;
-    } catch {
+    } catch (error) {
       this.timeZone = DEFAULT_TIME_ZONE;
-      this.context.logger.warn(\`Invalid time zone "\${requestedTimeZone}"; falling back to \${DEFAULT_TIME_ZONE}.\`);
+      this.context.logger.warn('Invalid time zone "' + requestedTimeZone + '"; falling back to ' + DEFAULT_TIME_ZONE + '.');
     }
 
     const interval = Number(config.pollIntervalSeconds);
@@ -142,7 +141,7 @@ class WaSessionQaScheduler {
     try {
       const clock = readZonedClock(new Date(), this.timeZone);
       const current = this.windows.find(window => isInsideWindow(clock.minuteOfDay, window)) || null;
-      const nextKey = current ? \`\${clock.dayKey}:\${current.name}:\${current.start}\` : null;
+      const nextKey = current ? clock.dayKey + ':' + current.name + ':' + current.start : null;
 
       if (nextKey !== this.activeWindowKey) {
         if (this.activeWindowKey && !current) {
@@ -153,7 +152,7 @@ class WaSessionQaScheduler {
           });
         }
         if (current) {
-          this.context.logger.log(\`QA reminder window started: \${current.name} (\${current.start}–\${current.end}).\`, {
+          this.context.logger.log('QA reminder window started: ' + current.name + ' (' + current.start + '–' + current.end + ').', {
             at: clock.display,
             timeZone: this.timeZone,
             action: 'manual-session-and-api-check',
@@ -183,10 +182,12 @@ class WaSessionQaScheduler {
     }
 
     const active = this.windows.find(window => isInsideWindow(now.minuteOfDay, window));
-    const schedule = this.windows.map(window => \`\${window.name} \${window.start}-\${window.end}\`).join('; ');
+    const schedule = this.windows.map(window => window.name + ' ' + window.start + '-' + window.end).join('; ');
     return {
       healthy: !this.lastError,
-      message: this.lastError || \`Enabled. \${active ? \`Current window: \${active.name}.\` : 'No active window.'} Time: \${now.display} (\${this.timeZone}). Schedule: \${schedule}. Internal reminders only; no messages or calls are sent.\`,
+      message: this.lastError || 'Enabled. ' + (active ? 'Current window: ' + active.name + '.' : 'No active window.') +
+        ' Time: ' + now.display + ' (' + this.timeZone + '). Schedule: ' + schedule +
+        '. Internal reminders only; no messages or calls are sent.',
     };
   }
 }
