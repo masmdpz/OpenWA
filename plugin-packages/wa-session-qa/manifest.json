@@ -1,0 +1,79 @@
+{
+  "id": "wa-session-qa",
+  "name": "WA Session QA Scheduler",
+  "version": "1.0.0",
+  "type": "extension",
+  "description": "Timezone-aware session-window reminders and scheduler diagnostics. This plugin does not send WhatsApp messages, media, stickers, links, or calls.",
+  "author": "masmdpz",
+  "license": "MIT",
+  "repository": "https://github.com/masmdpz/OpenWA",
+  "main": "index.js",
+  "sessionScoped": false,
+  "permissions": [],
+  "hooks": [],
+  "provides": [
+    "session:qa-reminders"
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "timeZone": {
+        "type": "string",
+        "title": "Time zone",
+        "description": "IANA time zone used for schedule evaluation.",
+        "default": "Asia/Jakarta",
+        "required": true
+      },
+      "pollIntervalSeconds": {
+        "type": "number",
+        "title": "Schedule check interval (seconds)",
+        "description": "How often the plugin checks whether a QA window has started or ended. Allowed range: 10–300 seconds.",
+        "default": 30,
+        "min": 10,
+        "max": 300
+      },
+      "windows": {
+        "type": "array",
+        "title": "QA reminder windows",
+        "description": "These windows only generate internal OpenWA log reminders for manual session/API checks.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Window name",
+              "required": true
+            },
+            "start": {
+              "type": "string",
+              "title": "Start (HH:mm)",
+              "required": true
+            },
+            "end": {
+              "type": "string",
+              "title": "End (HH:mm)",
+              "required": true
+            }
+          }
+        },
+        "default": [
+          {
+            "name": "Pagi",
+            "start": "04:00",
+            "end": "06:00"
+          },
+          {
+            "name": "Sore",
+            "start": "18:00",
+            "end": "20:00"
+          },
+          {
+            "name": "Malam",
+            "start": "22:00",
+            "end": "00:00"
+          }
+        ]
+      }
+    }
+  }
+}
